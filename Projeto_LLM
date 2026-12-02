@@ -1,1 +1,55 @@
+# Mini-RAG com HuggingFace
 
+**Problema:** LLMs pequenos não conhecem os dados privados/específicos da gente e podem "inventar" respostas.
+**Solução:** RAG (Retrieval-Augmented Generation): buscamos os trechos mais relevantes numa base de conhecimento (embeddings + similaridade) e entregamos ao LLM como contexto para gerar a resposta.
+
+Fluxo: pergunta → embedding → busca dos trechos mais parecidos → prompt com contexto → LLM gera resposta.
+## 1. Base de conhecimento (exemplo)
+Troque pelos seus próprios textos (ex.: resumo de matérias, FAQ, etc.).
+documentos = [
+    "RAG (Retrieval-Augmented Generation) combina busca de documentos com geração de texto por um LLM.",
+    "Embeddings são vetores numéricos que representam o significado de um texto.",
+    "Bancos de dados vetoriais, como FAISS e Chroma, guardam embeddings e permitem busca por similaridade.",
+    "A biblioteca HuggingFace Transformers oferece modelos pré-treinados e a função pipeline para usá-los facilmente.",
+    "Agentes de LLM são sistemas em que o modelo decide quais ferramentas usar para cumprir uma tarefa.",
+    "Alucinação é quando um LLM gera uma resposta que parece correta, mas não é verdadeira.",
+    "A similaridade de cosseno mede o ângulo entre dois vetores e é muito usada para comparar embeddings.",
+]
+
+## 3. Geração com LLM (HuggingFace pipeline)
+from sentence_transformers import SentenceTransformer, util
+
+embedder = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+doc_emb = embedder.encode(documentos, convert_to_tensor=True)
+
+def buscar(pergunta, k=2):
+    q = embedder.encode(pergunta, convert_to_tensor=True)
+    scores = util.cos_sim(q, doc_emb)[0]
+    top = scores.topk(k).indices.tolist()
+    return [documentos[i] for i in top]
+
+buscar("O que é um embedding?")
+from transformers import pipeline
+
+gerador = pipeline("text-generation", model="Qwen/Qwen2.5-0.5B-Instruct")
+
+def responder(pergunta):
+    contexto = "\n".join(buscar(pergunta))
+    mensagens = [
+        {"role": "system", "content": "Responda em português, usando apenas o contexto fornecido. Se não souber, diga que não sabe."},
+        {"role": "user", "content": f"Contexto:\n{contexto}\n\nPergunta: {pergunta}"},
+    ]
+    saida = gerador(mensagens, max_new_tokens=150, do_sample=False)
+    return saida[0]["generated_text"][-1]["content"]
+
+print(responder("O que é RAG?"))
+
+## 4. Testes
+for p in ["O que é alucinação?", "Para que serve o FAISS?", "Quem ganhou a Copa de 2014?"]:
+    print("P:", p)
+    print("R:", responder(p), "\n")
+
+## Referências
+- HuggingFace Transformers: https://huggingface.co/docs/transformers
+- Sentence-Transformers: https://www.sbert.net
+- Lewis et al. (2020), *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks*
