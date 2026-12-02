@@ -1,4 +1,4 @@
-# Mini-RAG com HuggingFace
+## Mini-RAG com HuggingFace
 
 **Problema:** LLMs pequenos não conhecem os dados privados/específicos da gente e podem "inventar" respostas.
 **Solução:** RAG (Retrieval-Augmented Generation): buscamos os trechos mais relevantes numa base de conhecimento (embeddings + similaridade) e entregamos ao LLM como contexto para gerar a resposta.
